@@ -1,0 +1,35 @@
+# ============================================================
+# config.yaml - Bot 运行配置（非敏感项）
+#
+# 敏感信息（Token / API Key）请放在 .env 文件中。
+# 此文件管理所有可公开的运行参数，可安全提交到版本控制。
+# ============================================================
+
+# --- LLM 模型配置 ---
+llm:
+  # 模型标识（LiteLLM 格式），例如:
+  #   openai/gpt-4o-mini
+  #   anthropic/claude-3-5-sonnet-20241022
+  #   gemini/gemini-2.0-flash
+  #   deepseek/deepseek-chat
+  #   ollama/qwen2.5:14b  (本地模型)
+  model: openai/gpt-4o-mini
+
+  # 可选：自定义 API Base URL（使用代理或本地模型时填写）
+  # api_base: http://localhost:11434
+
+  # 回复的最大 Token 数
+  max_tokens: 1024
+
+  # 温度参数 (0.0 - 2.0)，越高越发散，越低越严谨
+  temperature: 0.8
+
+# --- 上下文与记忆 ---
+context:
+  # 被 @提及 时向上回溯的最大消息条数（短时上下文记忆）
+  history_limit: 20
+
+# --- 运行模式 ---
+runtime:
+  # 日志级别: DEBUG / INFO / WARNING / ERROR
+  log_level: INFO

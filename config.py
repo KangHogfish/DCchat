@@ -1,17 +1,41 @@
 """
-config.py - 集中管理所有环境变量与默认配置项
+config.py - 集中管理所有配置项
 
-所有模块应从此处导入配置，而不是直接读取 os.environ。
+配置来源：
+  - .env        → 仅存放敏感信息（DISCORD_TOKEN, LLM_API_KEY）
+  - config.yaml → 所有非敏感运行参数（模型、温度、上下文条数、日志级别等）
+  - prompts.yaml → 提示词配置（由 core/prompt_builder.py 独立管理）
+
+所有模块应从本模块导入配置，而不是直接读取 os.environ 或 yaml 文件。
 """
 import os
 import logging
+from pathlib import Path
+
+import yaml
 from dotenv import load_dotenv
 
 # 加载 .env 文件（如果存在）
 load_dotenv()
 
+# ============================================================
+# 加载 config.yaml
+# ============================================================
+_CONFIG_FILE = Path(__file__).parent / "config.yaml"
 
-def _require(key: str) -> str:
+
+def _load_yaml_config() -> dict:
+    """加载 config.yaml，文件不存在时返回空字典。"""
+    if not _CONFIG_FILE.exists():
+        return {}
+    with _CONFIG_FILE.open(encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+_cfg = _load_yaml_config()
+
+
+def _require_env(key: str) -> str:
     """获取必需的环境变量，若未设置则直接报错并退出。"""
     value = os.getenv(key)
     if not value:
@@ -23,31 +47,31 @@ def _require(key: str) -> str:
 
 
 # ============================================================
-# Discord 配置
+# 敏感配置（来自 .env）
 # ============================================================
-DISCORD_TOKEN: str = _require("DISCORD_TOKEN")
+DISCORD_TOKEN: str = _require_env("DISCORD_TOKEN")
+LLM_API_KEY: str = _require_env("LLM_API_KEY")
 
 # ============================================================
-# LLM 配置 (LiteLLM)
+# LLM 配置（来自 config.yaml → llm.*）
 # ============================================================
-LLM_MODEL: str = os.getenv("LLM_MODEL", "openai/gpt-4o-mini")
-LLM_API_KEY: str = _require("LLM_API_KEY")
-LLM_API_BASE: str | None = os.getenv("LLM_API_BASE", None)
-LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "1024"))
-LLM_TEMPERATURE: float = float(os.getenv("LLM_TEMPERATURE", "0.8"))
+_llm = _cfg.get("llm", {})
+LLM_MODEL: str = _llm.get("model", "openai/gpt-4o-mini")
+LLM_API_BASE: str | None = _llm.get("api_base", None)
+LLM_MAX_TOKENS: int = int(_llm.get("max_tokens", 1024))
+LLM_TEMPERATURE: float = float(_llm.get("temperature", 0.8))
 
 # ============================================================
-# 上下文回溯配置
+# 上下文回溯配置（来自 config.yaml → context.*）
 # ============================================================
-# 被 @提及 时向上回溯的最大消息条数（短时记忆）
-CONTEXT_HISTORY_LIMIT: int = int(os.getenv("CONTEXT_HISTORY_LIMIT", "20"))
-
-# 提示词配置已迁移至项目根目录的 prompts.yaml，由 core/prompt_builder.py 负责加载。
+_context = _cfg.get("context", {})
+CONTEXT_HISTORY_LIMIT: int = int(_context.get("history_limit", 20))
 
 # ============================================================
-# 日志配置
+# 日志配置（来自 config.yaml → runtime.*）
 # ============================================================
-LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO").upper()
+_runtime = _cfg.get("runtime", {})
+LOG_LEVEL: str = str(_runtime.get("log_level", "INFO")).upper()
 
 # 配置 root logger
 logging.basicConfig(
