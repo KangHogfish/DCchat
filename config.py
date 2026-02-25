@@ -19,17 +19,36 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # ============================================================
-# 加载 config.yaml
+# 加载 config.yaml（分层覆盖：default → 用户自定义）
 # ============================================================
-_CONFIG_FILE = Path(__file__).parent / "config.yaml"
+_DEFAULT_CONFIG_FILE = Path(__file__).parent / "config.default.yaml"
+_USER_CONFIG_FILE = Path(__file__).parent / "config.yaml"
+
+
+def _deep_merge(base: dict, override: dict) -> dict:
+    """将 override 深度合并到 base 中（override 优先）。"""
+    merged = base.copy()
+    for key, value in override.items():
+        if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
 
 
 def _load_yaml_config() -> dict:
-    """加载 config.yaml，文件不存在时返回空字典。"""
-    if not _CONFIG_FILE.exists():
-        return {}
-    with _CONFIG_FILE.open(encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+    """先加载 config.default.yaml，再用 config.yaml 覆盖。"""
+    base: dict = {}
+    if _DEFAULT_CONFIG_FILE.exists():
+        with _DEFAULT_CONFIG_FILE.open(encoding="utf-8") as f:
+            base = yaml.safe_load(f) or {}
+
+    override: dict = {}
+    if _USER_CONFIG_FILE.exists():
+        with _USER_CONFIG_FILE.open(encoding="utf-8") as f:
+            override = yaml.safe_load(f) or {}
+
+    return _deep_merge(base, override)
 
 
 _cfg = _load_yaml_config()
