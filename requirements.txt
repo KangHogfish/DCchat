@@ -14,8 +14,13 @@ python-dotenv>=1.0.0
 # 异步 HTTP 客户端（LiteLLM 依赖）
 httpx>=0.27.0
 
-# --- Phase 2+ 依赖（暂时留存，部署时按需开启） ---
-# aiosqlite>=0.20.0        # SQLite 异步驱动
+# YAML 配置解析（prompts.yaml）
+pyyaml>=6.0
+
+# SQLite 异步驱动（Phase 2: 数据库基础）
+aiosqlite>=0.20.0
+
+# --- Phase 3+ 依赖（暂时留存，部署时按需开启） ---
 # chromadb>=0.5.0          # 本地向量数据库
 # llama-index-core>=0.12.0 # RAG 框架
 # llama-index-vector-stores-chroma>=0.3.0

@@ -14,6 +14,7 @@ import discord
 from discord.ext import commands
 
 import config
+from db import database as db
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,7 @@ async def on_ready() -> None:
     logger.info("Bot 已上线！登录账号: %s (ID: %s)", bot.user, bot.user.id)
     logger.info("已加入 %d 个服务器", len(bot.guilds))
     logger.info("使用模型: %s", config.LLM_MODEL)
+    logger.info("上下文回溯: %d 条消息", config.CONTEXT_HISTORY_LIMIT)
     logger.info("=" * 50)
 
     # 同步斜杠命令到 Discord（全局同步，最长生效延迟 1 小时）
@@ -107,9 +109,18 @@ async def load_cogs() -> None:
 # ============================================================
 async def main() -> None:
     async with bot:
+        # Phase 2: 初始化 SQLite 数据库
+        await db.get_connection()
+
         await load_cogs()
-        await bot.start(config.DISCORD_TOKEN)
+
+        try:
+            await bot.start(config.DISCORD_TOKEN)
+        finally:
+            # 确保退出时关闭数据库连接
+            await db.close()
 
 
 if __name__ == "__main__":
     asyncio.run(main())
+

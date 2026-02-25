@@ -12,6 +12,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from core.llm_client import get_llm_response
+from core.memory_manager import fetch_conversation_history
 
 logger = logging.getLogger(__name__)
 
@@ -67,11 +68,18 @@ class ChatCog(commands.Cog, name="Chat"):
 
         # 显示"正在输入"状态，提升体验
         async with message.channel.typing():
+            # Phase 2: 回溯频道短时聊天历史作为上下文
+            conversation_history = await fetch_conversation_history(
+                message=message,
+                bot_user=self.bot.user,
+            )
+
             reply = await get_llm_response(
                 user_message=user_content,
                 username=username,
                 guild_name=guild_name,
                 channel_name=channel_name,
+                conversation_history=conversation_history,
             )
 
         # Discord 单条消息有 2000 字符限制，超出则分段发送

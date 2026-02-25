@@ -36,6 +36,12 @@ LLM_API_BASE: str | None = os.getenv("LLM_API_BASE", None)
 LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "1024"))
 LLM_TEMPERATURE: float = float(os.getenv("LLM_TEMPERATURE", "0.8"))
 
+# ============================================================
+# 上下文回溯配置
+# ============================================================
+# 被 @提及 时向上回溯的最大消息条数（短时记忆）
+CONTEXT_HISTORY_LIMIT: int = int(os.getenv("CONTEXT_HISTORY_LIMIT", "20"))
+
 # 提示词配置已迁移至项目根目录的 prompts.yaml，由 core/prompt_builder.py 负责加载。
 
 # ============================================================
