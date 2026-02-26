@@ -13,6 +13,7 @@ from discord.ext import commands
 
 from core.llm_client import get_llm_response
 from core.memory_manager import fetch_conversation_history
+from core.rag_engine import query_memories
 
 logger = logging.getLogger(__name__)
 
@@ -74,12 +75,16 @@ class ChatCog(commands.Cog, name="Chat"):
                 bot_user=self.bot.user,
             )
 
+            # Phase 3: 从 RAG 知识库中检索相关长时记忆
+            rag_context = await query_memories(user_content)
+
             reply = await get_llm_response(
                 user_message=user_content,
                 username=username,
                 guild_name=guild_name,
                 channel_name=channel_name,
                 conversation_history=conversation_history,
+                rag_context=rag_context,
             )
 
         # Discord 单条消息有 2000 字符限制，超出则分段发送

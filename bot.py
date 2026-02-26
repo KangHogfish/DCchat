@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 intents = discord.Intents.default()
 intents.message_content = True   # 读取消息内容（Privileged Intent）
 intents.members = True            # 获取服务器成员信息（Privileged Intent，可选）
+intents.reactions = True          # 监听 Emoji 反应（Phase 3: 💾 保存到知识库）
 
 
 # ============================================================
@@ -87,9 +88,9 @@ async def on_command_error(ctx: commands.Context, error: commands.CommandError) 
 # Cog 加载逻辑
 # ============================================================
 COGS_TO_LOAD = [
-    "cogs.chat",          # 核心对话 Cog（Phase 1）
-    # "cogs.knowledge_admin",  # 知识库管理（Phase 3+）
-    # "cogs.context_actions",  # 右键菜单与 Emoji 反应（Phase 3+）
+    "cogs.chat",              # 核心对话 Cog（Phase 1）
+    "cogs.context_actions",   # 频道记忆拾取：Emoji + 右键菜单（Phase 3）
+    # "cogs.knowledge_admin",  # 知识库管理（Phase 4+）
 ]
 
 

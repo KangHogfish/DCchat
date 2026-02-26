@@ -87,6 +87,24 @@ _context = _cfg.get("context", {})
 CONTEXT_HISTORY_LIMIT: int = int(_context.get("history_limit", 20))
 
 # ============================================================
+# RAG 知识库配置（来自 config.yaml → rag.*）
+# ============================================================
+_rag = _cfg.get("rag", {})
+RAG_EMBEDDING_MODEL: str = _rag.get("embedding_model", "all-MiniLM-L6-v2")
+RAG_TOP_K: int = int(_rag.get("top_k", 5))
+RAG_SHOW_SOURCES: bool = bool(_rag.get("show_sources", True))
+RAG_SAVE_EMOJI: str = _rag.get("save_emoji", "💾")
+
+# ============================================================
+# 权限配置（来自 config.yaml → permissions.*）
+# ============================================================
+_permissions = _cfg.get("permissions", {})
+# 允许写入 RAG 知识库的身份组 ID 列表（空列表 = 不限制）
+MEMORY_WRITE_ROLE_IDS: list[int] = [
+    int(rid) for rid in _permissions.get("memory_write_role_ids", [])
+]
+
+# ============================================================
 # 日志配置（来自 config.yaml → runtime.*）
 # ============================================================
 _runtime = _cfg.get("runtime", {})

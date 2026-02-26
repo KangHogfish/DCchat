@@ -20,8 +20,9 @@ pyyaml>=6.0
 # SQLite 异步驱动（Phase 2: 数据库基础）
 aiosqlite>=0.20.0
 
-# --- Phase 3+ 依赖（暂时留存，部署时按需开启） ---
-# chromadb>=0.5.0          # 本地向量数据库
-# llama-index-core>=0.12.0 # RAG 框架
-# llama-index-vector-stores-chroma>=0.3.0
+# 本地向量数据库（Phase 3: RAG 知识库）
+chromadb>=0.5.0
+
+# --- Phase 4+ 依赖（暂时留存，部署时按需开启） ---
+# llama-index-core>=0.12.0 # RAG 框架（高级文档切片）
 # pypdf>=4.0.0             # PDF 解析

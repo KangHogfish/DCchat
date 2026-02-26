@@ -23,6 +23,7 @@ async def get_llm_response(
     guild_name: str,
     channel_name: str,
     conversation_history: list[dict] | None = None,
+    rag_context: list[dict] | None = None,
 ) -> str:
     """
     调用 LLM 并返回回复文本。
@@ -32,16 +33,27 @@ async def get_llm_response(
         username:              提问用户名
         guild_name:            服务器名
         channel_name:          频道名
-        conversation_history:  之前的对话历史（Phase 2 传入，Phase 1 可为 None）
+        conversation_history:  之前的对话历史（Phase 2）
+        rag_context:           RAG 检索到的长时记忆片段（Phase 3）
 
     Returns:
         LLM 生成的回复字符串；若出错则返回对用户友好的错误提示。
     """
     system_prompt = build_system_prompt(username, guild_name, channel_name)
 
+    # Phase 3: 拼接 RAG 长时记忆到 system prompt
+    if rag_context:
+        memory_block = "\n\n【参考记忆区 — 以下内容来自知识库中语义相关的历史记录，请谨慎参考】\n"
+        for i, mem in enumerate(rag_context, 1):
+            meta = mem.get("metadata", {})
+            author = meta.get("author_name", "未知")
+            channel = meta.get("channel_name", "未知频道")
+            memory_block += f"{i}. [{author} 在 #{channel}] {mem['content']}\n"
+        system_prompt += memory_block
+
     messages: list[dict] = [{"role": "system", "content": system_prompt}]
 
-    # 插入历史对话（Phase 2 后启用）
+    # 插入历史对话（Phase 2）
     if conversation_history:
         messages.extend(conversation_history)
 
@@ -49,8 +61,9 @@ async def get_llm_response(
     messages.append({"role": "user", "content": user_message})
 
     logger.info(
-        "调用 LLM | 模型: %s | 用户: %s | 频道: #%s",
+        "调用 LLM | 模型: %s | 用户: %s | 频道: #%s | RAG片段: %d",
         config.LLM_MODEL, username, channel_name,
+        len(rag_context) if rag_context else 0,
     )
 
     try:
@@ -71,6 +84,19 @@ async def get_llm_response(
         response = await litellm.acompletion(**call_kwargs)
         reply = response.choices[0].message.content or ""
         logger.info("LLM 回复成功，长度: %d 字符", len(reply))
+
+        # Phase 3: 追加引用来源
+        if rag_context and config.RAG_SHOW_SOURCES:
+            sources = []
+            for mem in rag_context:
+                meta = mem.get("metadata", {})
+                author = meta.get("author_name", "?")
+                channel = meta.get("channel_name", "?")
+                sources.append(f"`{author}` in `#{channel}`")
+            # 去重
+            unique_sources = list(dict.fromkeys(sources))
+            reply += f"\n\n-# 📎 参考来源：{' · '.join(unique_sources)}"
+
         return reply
 
     except litellm.AuthenticationError:
@@ -88,3 +114,4 @@ async def get_llm_response(
     except Exception as e:
         logger.exception("LLM 调用时发生未知错误: %s", e)
         return f"❌ 调用 AI 时发生了错误，请稍后重试。（{type(e).__name__}）"
+

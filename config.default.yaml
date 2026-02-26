@@ -29,6 +29,29 @@ context:
   # 被 @提及 时向上回溯的最大消息条数（短时上下文记忆）
   history_limit: 20
 
+# --- RAG 知识库配置 ---
+rag:
+  # Embedding 模型（用于将文本向量化存入 ChromaDB）
+  # ChromaDB 内置支持：all-MiniLM-L6-v2（默认，轻量高效）
+  # 也可替换为 OpenAI、Cohere 等远程 Embedding，需要额外配置
+  embedding_model: all-MiniLM-L6-v2
+
+  # 每次 RAG 查询返回的最大相似结果数
+  top_k: 5
+
+  # 在 Bot 回复中是否附带引用来源（true = 开启）
+  show_sources: true
+
+  # 用于触发"保存到知识库"的 Emoji（用户给消息贴上此 Emoji 即可触发写入）
+  save_emoji: "💾"
+
+# --- 权限配置 ---
+permissions:
+  # 允许将消息写入 RAG 知识库的身份组 (Role) ID 列表
+  # 在 Discord 中右键身份组 → 复制 ID（需开启开发者模式）
+  # 留空 [] 表示所有人都可以写入
+  memory_write_role_ids: []
+
 # --- 运行模式 ---
 runtime:
   # 日志级别: DEBUG / INFO / WARNING / ERROR
