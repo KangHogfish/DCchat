@@ -140,3 +140,88 @@ async def delete_memory(message_id: int) -> bool:
     collection.delete(ids=[doc_id])
     logger.info("记忆删除成功: message_id=%s", message_id)
     return True
+
+
+# ============================================================
+# Phase 4: 文档切片批量写入
+# ============================================================
+
+async def add_document_chunks(
+    doc_id: str,
+    chunks: list[str],
+    base_metadata: dict,
+) -> int:
+    """
+    将文档切片批量写入向量知识库。
+
+    Args:
+        doc_id:        文档唯一标识（用于后续按文档删除）
+        chunks:        文本切片列表
+        base_metadata: 所有切片共享的基础元数据
+
+    Returns:
+        实际写入的切片数量
+    """
+    collection = _get_collection()
+
+    ids: list[str] = []
+    documents: list[str] = []
+    metadatas: list[dict] = []
+
+    for i, chunk in enumerate(chunks):
+        chunk_id = f"doc:{doc_id}:chunk:{i}"
+
+        # 跳过已存在的切片
+        existing = collection.get(ids=[chunk_id])
+        if existing and existing["ids"]:
+            continue
+
+        ids.append(chunk_id)
+        documents.append(chunk)
+        metadatas.append({
+            **base_metadata,
+            "doc_id": doc_id,
+            "chunk_index": str(i),
+            "total_chunks": str(len(chunks)),
+            "source_type": "document",
+        })
+
+    if not ids:
+        logger.info("文档切片已全部存在，跳过写入: doc_id=%s", doc_id)
+        return 0
+
+    collection.add(
+        documents=documents,
+        metadatas=metadatas,
+        ids=ids,
+    )
+
+    logger.info(
+        "文档切片写入成功 | doc_id=%s | 写入 %d / %d 片段",
+        doc_id, len(ids), len(chunks),
+    )
+    return len(ids)
+
+
+async def delete_document(doc_id: str) -> int:
+    """
+    根据 doc_id 删除文档的所有切片。
+
+    Returns:
+        删除的切片数量
+    """
+    collection = _get_collection()
+
+    # ChromaDB 支持通过 where 条件查询
+    results = collection.get(
+        where={"doc_id": doc_id},
+    )
+
+    if not results or not results["ids"]:
+        return 0
+
+    collection.delete(ids=results["ids"])
+    count = len(results["ids"])
+    logger.info("文档删除成功: doc_id=%s | 共删除 %d 个切片", doc_id, count)
+    return count
+

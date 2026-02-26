@@ -45,6 +45,12 @@ rag:
   # 用于触发"保存到知识库"的 Emoji（用户给消息贴上此 Emoji 即可触发写入）
   save_emoji: "💾"
 
+  # 文档切片参数（Phase 4: 文档知识库）
+  # 每个切片的最大字符数
+  doc_chunk_size: 500
+  # 相邻切片之间的重叠字符数（提升上下文连贯性）
+  doc_chunk_overlap: 50
+
 # --- 权限配置 ---
 permissions:
   # 允许将消息写入 RAG 知识库的身份组 (Role) ID 列表

@@ -94,6 +94,8 @@ RAG_EMBEDDING_MODEL: str = _rag.get("embedding_model", "all-MiniLM-L6-v2")
 RAG_TOP_K: int = int(_rag.get("top_k", 5))
 RAG_SHOW_SOURCES: bool = bool(_rag.get("show_sources", True))
 RAG_SAVE_EMOJI: str = _rag.get("save_emoji", "💾")
+DOC_CHUNK_SIZE: int = int(_rag.get("doc_chunk_size", 500))
+DOC_CHUNK_OVERLAP: int = int(_rag.get("doc_chunk_overlap", 50))
 
 # ============================================================
 # 权限配置（来自 config.yaml → permissions.*）

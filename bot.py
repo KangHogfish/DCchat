@@ -90,7 +90,7 @@ async def on_command_error(ctx: commands.Context, error: commands.CommandError) 
 COGS_TO_LOAD = [
     "cogs.chat",              # 核心对话 Cog（Phase 1）
     "cogs.context_actions",   # 频道记忆拾取：Emoji + 右键菜单（Phase 3）
-    # "cogs.knowledge_admin",  # 知识库管理（Phase 4+）
+    "cogs.knowledge_admin",   # 知识库管理：文档上传/查看/删除（Phase 4）
 ]
 
 

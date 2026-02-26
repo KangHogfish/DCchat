@@ -47,8 +47,25 @@ SCHEMA_STATEMENTS: list[str] = [
     );
     """,
 
+    # --- 文档存根表 (Phase 4 启用) ---
+    # 追踪每份上传到知识库的文档文件
+    """
+    CREATE TABLE IF NOT EXISTS documents (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        doc_id         TEXT    NOT NULL UNIQUE,
+        filename       TEXT    NOT NULL,
+        file_size      INTEGER NOT NULL DEFAULT 0,
+        chunk_count    INTEGER NOT NULL DEFAULT 0,
+        uploaded_by    INTEGER NOT NULL,
+        uploader_name  TEXT    NOT NULL,
+        guild_id       INTEGER NOT NULL,
+        channel_id     INTEGER NOT NULL,
+        created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+    """,
+
     # 初始化 schema 版本
     """
-    INSERT OR IGNORE INTO bot_meta (key, value) VALUES ('schema_version', '1');
+    INSERT OR IGNORE INTO bot_meta (key, value) VALUES ('schema_version', '2');
     """,
 ]
