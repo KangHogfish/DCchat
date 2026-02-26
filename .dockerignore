@@ -1,0 +1,31 @@
+# 构建缓存
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+
+# 敏感文件
+.env
+
+# 运行时数据（通过 volume 挂载）
+data/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+
+# 文档
+*.md
+architecture_proposal.md
+roadmap.md
+
+# Git
+.git/
+.gitignore
+
+# 系统
+.DS_Store
+Thumbs.db

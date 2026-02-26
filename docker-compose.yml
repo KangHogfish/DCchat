@@ -1,0 +1,37 @@
+# ============================================================
+# docker-compose.yml - Discord LLM Bot 一键部署
+#
+# 使用方法：
+#   1. 复制 .env.example 为 .env，填写 DISCORD_TOKEN 和 LLM_API_KEY
+#   2. （可选）复制 config.default.yaml 为 config.yaml，自定义配置
+#   3. docker compose up -d --build
+#
+# 持久化数据：
+#   - ./data → /app/data（SQLite 数据库 + ChromaDB 向量库）
+# ============================================================
+
+services:
+  bot:
+    build: .
+    container_name: dcchat-bot
+    restart: unless-stopped
+
+    # 敏感配置从 .env 文件加载
+    env_file:
+      - .env
+
+    volumes:
+      # 持久化数据目录（SQLite + ChromaDB）
+      - ./data:/app/data
+
+      # 如果有用户自定义配置，挂载进去
+      - ./config.yaml:/app/config.yaml:ro
+
+      # Prompts 配置（方便热更新）
+      - ./prompts.yaml:/app/prompts.yaml:ro
+
+    # 容器内存限制（ChromaDB Embedding 可能占用较多内存）
+    deploy:
+      resources:
+        limits:
+          memory: 2G
