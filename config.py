@@ -107,6 +107,21 @@ MEMORY_WRITE_ROLE_IDS: list[int] = [
 ]
 
 # ============================================================
+# 频率限制配置（来自 config.yaml → rate_limit.*）
+# ============================================================
+_rate_limit = _cfg.get("rate_limit", {})
+# 每用户两次 @Bot 对话之间的冷却秒数（0 = 不限制）
+USER_COOLDOWN_SECONDS: float = float(_rate_limit.get("user_cooldown_seconds", 10))
+
+# ============================================================
+# 频道控制配置（来自 config.yaml → channel.*）
+# ============================================================
+_channel = _cfg.get("channel", {})
+# blacklist = 默认全部可响应（用 /channel_deny 屏蔽）
+# whitelist = 默认全部静默（用 /channel_allow 开启）
+CHANNEL_MODE: str = _channel.get("mode", "blacklist")
+
+# ============================================================
 # 日志配置（来自 config.yaml → runtime.*）
 # ============================================================
 _runtime = _cfg.get("runtime", {})

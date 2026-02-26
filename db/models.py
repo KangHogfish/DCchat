@@ -24,10 +24,11 @@ SCHEMA_STATEMENTS: list[str] = [
     # Phase 5 完善，Phase 2 先建好表骨架
     """
     CREATE TABLE IF NOT EXISTS channel_config (
-        channel_id   INTEGER PRIMARY KEY,
-        guild_id     INTEGER NOT NULL,
-        is_allowed   INTEGER NOT NULL DEFAULT 1,
-        created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+        channel_id       INTEGER PRIMARY KEY,
+        guild_id         INTEGER NOT NULL,
+        is_allowed       INTEGER NOT NULL DEFAULT 1,
+        cooldown_seconds REAL    NOT NULL DEFAULT -1,
+        created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
     );
     """,
 
@@ -66,6 +67,15 @@ SCHEMA_STATEMENTS: list[str] = [
 
     # 初始化 schema 版本
     """
-    INSERT OR IGNORE INTO bot_meta (key, value) VALUES ('schema_version', '2');
+    INSERT OR IGNORE INTO bot_meta (key, value) VALUES ('schema_version', '3');
     """,
+]
+
+# ============================================================
+# 迁移语句（对已存在的旧表进行安全升级）
+# 每条语句允许失败（如列已存在则跳过）
+# ============================================================
+MIGRATION_STATEMENTS: list[str] = [
+    # v3: 为 channel_config 添加 cooldown_seconds 列
+    "ALTER TABLE channel_config ADD COLUMN cooldown_seconds REAL NOT NULL DEFAULT -1;",
 ]

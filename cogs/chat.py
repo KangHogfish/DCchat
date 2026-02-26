@@ -4,6 +4,11 @@ cogs/chat.py - 核心聊天 Cog
 处理：
   1. Bot 被 @ 提及 (on_message) 时的 LLM 对话回复
   2. /ping 斜杠命令 - 测试 Bot 与 LLM 的连通性
+
+Phase 5 新增：
+  - 频道过滤：根据 channel_config 表判断是否响应
+  - 用户冷却：同一用户连续 @Bot 需等待冷却
+  - 并发回复：多用户同时 @Bot 时各自独立的协程并行处理
 """
 import logging
 
@@ -14,6 +19,8 @@ from discord.ext import commands
 from core.llm_client import get_llm_response
 from core.memory_manager import fetch_conversation_history
 from core.rag_engine import query_memories
+from core.cooldown import check_cooldown, check_channel_cooldown, record_usage
+from cogs.channel_admin import is_channel_allowed
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +48,15 @@ class ChatCog(commands.Cog, name="Chat"):
         if self.bot.user not in message.mentions:
             return
 
+        # Phase 5: 频道过滤 + 获取频道冷却配置
+        channel_cd = -1.0  # 默认使用全局冷却
+        if message.guild:
+            allowed, channel_cd = await is_channel_allowed(
+                message.channel.id, message.guild.id
+            )
+            if not allowed:
+                return  # 静默忽略，不在被禁止的频道回复
+
         # 去除 @Bot 标记，提取纯净的用户消息
         user_content = message.content
         for mention in message.mentions:
@@ -51,6 +67,19 @@ class ChatCog(commands.Cog, name="Chat"):
 
         if not user_content:
             await message.reply("有什么我可以帮你的吗？😊", mention_author=False)
+            return
+
+        # Phase 5: 双重冷却检查 — 全局用户冷却 + 频道级冷却
+        user_remaining = check_cooldown(message.author.id)
+        channel_remaining = check_channel_cooldown(
+            message.author.id, message.channel.id, channel_cd
+        )
+        max_remaining = max(user_remaining, channel_remaining)
+        if max_remaining > 0:
+            await message.reply(
+                f"⏳ 冷却中，请 {max_remaining:.0f} 秒后再试。",
+                mention_author=False,
+            )
             return
 
         # 获取上下文信息
@@ -66,6 +95,9 @@ class ChatCog(commands.Cog, name="Chat"):
             "收到 @ 提及 | 用户: %s | 服务器: %s | 频道: #%s | 内容: %.80s",
             username, guild_name, channel_name, user_content,
         )
+
+        # 记录冷却（全局 + 频道，在开始处理时就记录）
+        record_usage(message.author.id, message.channel.id)
 
         # 显示"正在输入"状态，提升体验
         async with message.channel.typing():

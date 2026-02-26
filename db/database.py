@@ -11,7 +11,7 @@ from pathlib import Path
 
 import aiosqlite
 
-from db.models import SCHEMA_STATEMENTS
+from db.models import SCHEMA_STATEMENTS, MIGRATION_STATEMENTS
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +45,14 @@ async def get_connection() -> aiosqlite.Connection:
     # 执行建表语句
     for stmt in SCHEMA_STATEMENTS:
         await _connection.execute(stmt)
+
+    # 执行迁移语句（允许失败，如列已存在则跳过）
+    for stmt in MIGRATION_STATEMENTS:
+        try:
+            await _connection.execute(stmt)
+        except Exception:
+            pass  # 列已存在等情况，静默跳过
+
     await _connection.commit()
 
     logger.info("SQLite 数据库初始化完毕 (schema v%s)", await _get_schema_version())
