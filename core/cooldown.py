@@ -45,17 +45,17 @@ def check_channel_cooldown(user_id: int, channel_id: int,
     Args:
         user_id:          Discord 用户 ID
         channel_id:       Discord 频道 ID
-        channel_cooldown: 该频道配置的冷却秒数（-1 表示使用全局默认值）
+        channel_cooldown: 该频道配置的冷却秒数（-1 表示使用全局默认频道冷却）
 
     Returns:
         剩余冷却秒数。0 表示可以使用。
     """
-    # -1 表示该频道不覆盖全局设置，不额外检查
+    # -1 表示该频道不覆盖 → 使用全局默认频道冷却
     if channel_cooldown < 0:
-        return 0.0
+        channel_cooldown = config.CHANNEL_COOLDOWN_SECONDS
 
-    # 频道冷却为 0 表示该频道不限制
-    if channel_cooldown == 0:
+    # 频道冷却为 0 表示不限制
+    if channel_cooldown <= 0:
         return 0.0
 
     key = (user_id, channel_id)

@@ -63,6 +63,9 @@ rate_limit:
   # 每个用户两次 @Bot 对话之间的最少冷却时间（秒）
   # 0 = 不限制
   user_cooldown_seconds: 10
+  # 频道级默认冷却时间（秒），可被 /channel_cooldown 命令覆盖
+  # 0 = 不限制，-1 同 0
+  channel_cooldown_seconds: 0
 
 # --- 频道控制 ---
 channel:

@@ -112,6 +112,8 @@ MEMORY_WRITE_ROLE_IDS: list[int] = [
 _rate_limit = _cfg.get("rate_limit", {})
 # 每用户两次 @Bot 对话之间的冷却秒数（0 = 不限制）
 USER_COOLDOWN_SECONDS: float = float(_rate_limit.get("user_cooldown_seconds", 10))
+# 频道级默认冷却秒数（0 = 不限制），可被 /channel_cooldown 覆盖
+CHANNEL_COOLDOWN_SECONDS: float = float(_rate_limit.get("channel_cooldown_seconds", 0))
 
 # ============================================================
 # 频道控制配置（来自 config.yaml → channel.*）
