@@ -60,23 +60,67 @@ async def fetch_conversation_history(
             # 提取文本内容
             content = msg.content.strip()
 
+            # 检查是否有图片附件
+            image_urls: list[str] = []
+            for att in msg.attachments:
+                ct = (att.content_type or "").split(";")[0].strip().lower()
+                if ct in ("image/png", "image/jpeg", "image/gif", "image/webp"):
+                    image_urls.append(att.url)
+
             # 如果消息纯靠附件/embed 没有文字，生成简短描述
             if not content:
-                if msg.attachments:
+                if msg.attachments and not image_urls:
                     filenames = ", ".join(a.filename for a in msg.attachments)
                     content = f"[上传了文件: {filenames}]"
-                elif msg.embeds:
-                    content = "[发送了一条嵌入内容]"
-                else:
-                    continue  # 完全空的消息跳过
+                elif not image_urls:
+                    if msg.embeds:
+                        content = "[发送了一条嵌入内容]"
+                    else:
+                        continue  # 完全空的消息跳过
+
+            # 构建消息内容（多模态 or 纯文本）
+            if image_urls:
+                # 多模态格式
+                parts: list[dict] = []
+                if content:
+                    parts.append({"type": "text", "text": content})
+                for url in image_urls[:2]:  # 历史消息限 2 张图
+                    parts.append({
+                        "type": "image_url",
+                        "image_url": {"url": url},
+                    })
+                msg_content = parts if parts else content
+            else:
+                msg_content = content
+
+            if not msg_content:
+                continue
 
             # 区分角色
             if msg.author.id == bot_user.id:
-                history.append({"role": "assistant", "content": content})
+                history.append({"role": "assistant", "content": msg_content})
             else:
                 # 为非 Bot 消息标注发言者，让 LLM 区分群聊中的不同人
-                labeled = f"[{msg.author.display_name}] {content}"
-                history.append({"role": "user", "content": labeled})
+                if isinstance(msg_content, str):
+                    labeled = f"[{msg.author.display_name}] {msg_content}"
+                    history.append({"role": "user", "content": labeled})
+                else:
+                    # 多模态：在第一个 text part 前加上发言者标签
+                    labeled_parts = []
+                    for part in msg_content:
+                        if part["type"] == "text" and not labeled_parts:
+                            labeled_parts.append({
+                                "type": "text",
+                                "text": f"[{msg.author.display_name}] {part['text']}",
+                            })
+                        else:
+                            labeled_parts.append(part)
+                    if not any(p["type"] == "text" for p in labeled_parts):
+                        labeled_parts.insert(0, {
+                            "type": "text",
+                            "text": f"[{msg.author.display_name}] [发送了图片]",
+                        })
+                    history.append({"role": "user", "content": labeled_parts})
 
     except discord.Forbidden:
         logger.warning(

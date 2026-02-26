@@ -18,7 +18,7 @@ litellm.suppress_debug_info = True
 
 
 async def get_llm_response(
-    user_message: str,
+    user_message: str | list,
     username: str,
     guild_name: str,
     channel_name: str,
@@ -29,7 +29,8 @@ async def get_llm_response(
     调用 LLM 并返回回复文本。
 
     Args:
-        user_message:          用户当次发送的消息内容
+        user_message:          用户当次发送的消息内容，可以是纯文本 str，
+                               或多模态 content parts list（含 text + image_url）
         username:              提问用户名
         guild_name:            服务器名
         channel_name:          频道名
@@ -57,7 +58,7 @@ async def get_llm_response(
     if conversation_history:
         messages.extend(conversation_history)
 
-    # 添加当前用户消息
+    # 添加当前用户消息（支持多模态 content parts）
     messages.append({"role": "user", "content": user_message})
 
     logger.info(
