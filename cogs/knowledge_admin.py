@@ -19,7 +19,7 @@ from discord.ext import commands
 
 import config
 from core.document_processor import parse_file, chunk_text
-from core.rag_engine import add_document_chunks, delete_document
+from core.rag_engine import add_document_chunks, delete_document, delete_memory
 from db import database as db
 
 logger = logging.getLogger(__name__)
@@ -262,7 +262,102 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
             ephemeral=True,
         )
 
+    # ------------------------------------------------------------------
+    # /memories — 查看 Emoji / 右键菜单保存的记忆列表
+    # ------------------------------------------------------------------
+    @app_commands.command(
+        name="memories",
+        description="查看通过 💾 或右键菜单保存的记忆列表",
+    )
+    async def memories(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
+        conn = await db.get_connection()
+        cursor = await conn.execute(
+            "SELECT id, message_id, author_name, content, saved_by, created_at "
+            "FROM memory_stubs ORDER BY created_at DESC LIMIT 20"
+        )
+        rows = await cursor.fetchall()
+
+        if not rows:
+            await interaction.followup.send(
+                "🧠 知识库中暂无手动保存的记忆。给消息贴 💾 或右键 → Save to Brain 来保存。",
+                ephemeral=True,
+            )
+            return
+
+        lines: list[str] = ["🧠 **已保存的记忆列表**（最近 20 条）\n"]
+        for row in rows:
+            stub_id = row[0]
+            author = row[2]
+            content_preview = row[3][:60] + ("..." if len(row[3]) > 60 else "")
+            created = row[5]
+            lines.append(
+                f"• **#{stub_id}** | `{author}`: {content_preview} ({created})"
+            )
+
+        lines.append(f"\n💡 使用 `/forget_memory <ID>` 来删除指定记忆。")
+        await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+    # ------------------------------------------------------------------
+    # /forget_memory — 删除单条 Emoji/右键菜单保存的记忆
+    # ------------------------------------------------------------------
+    @app_commands.command(
+        name="forget_memory",
+        description="从知识库中删除一条记忆（通过 /memories 查看 ID）",
+    )
+    @app_commands.describe(memory_id="要删除的记忆 ID（通过 /memories 查看）")
+    async def forget_memory(
+        self,
+        interaction: discord.Interaction,
+        memory_id: int,
+    ) -> None:
+        await interaction.response.defer(ephemeral=True)
+
+        # 权限校验
+        if not _has_write_permission(interaction.user):
+            await interaction.followup.send(
+                "❌ 你没有删除记忆的权限（需要特定身份组）。",
+                ephemeral=True,
+            )
+            return
+
+        # 先从 SQLite 查出 message_id
+        conn = await db.get_connection()
+        cursor = await conn.execute(
+            "SELECT message_id FROM memory_stubs WHERE id = ?", (memory_id,)
+        )
+        row = await cursor.fetchone()
+
+        if not row:
+            await interaction.followup.send(
+                f"❌ 未找到 ID 为 `{memory_id}` 的记忆。", ephemeral=True
+            )
+            return
+
+        message_id = row[0]
+
+        # 从 ChromaDB 删除
+        await delete_memory(message_id)
+
+        # 从 SQLite 删除
+        await conn.execute(
+            "DELETE FROM memory_stubs WHERE id = ?", (memory_id,)
+        )
+        await conn.commit()
+
+        logger.info(
+            "记忆删除成功 | stub_id=%d | message_id=%s | 操作者=%s",
+            memory_id, message_id, interaction.user.display_name,
+        )
+
+        await interaction.followup.send(
+            f"🗑️ 已删除记忆 `#{memory_id}`。",
+            ephemeral=True,
+        )
+
 
 async def setup(bot: commands.Bot) -> None:
     """Cog 注册入口。"""
     await bot.add_cog(KnowledgeAdminCog(bot))
+
