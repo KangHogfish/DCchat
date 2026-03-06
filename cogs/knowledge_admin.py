@@ -5,8 +5,10 @@ cogs/knowledge_admin.py - 知识库管理 Cog
   1. /upload  — 上传文档（TXT/MD/PDF）到知识库
   2. /docs    — 查看已上传的文档列表
   3. /forget  — 从知识库中删除指定文档
+  4. /role_add / /role_remove / /role_list — 管理知识库写入权限
 
-所有操作均需要写入权限（与 context_actions 使用相同的身份组校验）。
+所有写入操作均需要权限（通过 context_actions.has_write_permission 校验）。
+权限管理命令仅限服务器管理员使用。
 """
 import hashlib
 import logging
@@ -20,6 +22,7 @@ from discord.ext import commands
 import config
 from core.document_processor import parse_file, chunk_text
 from core.rag_engine import add_document_chunks, delete_document, delete_memory
+from cogs.context_actions import has_write_permission
 from db import database as db
 
 logger = logging.getLogger(__name__)
@@ -29,16 +32,6 @@ _ALLOWED_EXTENSIONS = {".txt", ".md", ".markdown", ".pdf"}
 
 # 文件大小上限（默认 10 MB）
 _MAX_FILE_SIZE = 10 * 1024 * 1024
-
-
-def _has_write_permission(member: discord.Member) -> bool:
-    """复用与 context_actions 相同的权限逻辑。"""
-    if member.guild_permissions.administrator:
-        return True
-    if not config.MEMORY_WRITE_ROLE_IDS:
-        return True
-    user_role_ids = {role.id for role in member.roles}
-    return bool(user_role_ids & set(config.MEMORY_WRITE_ROLE_IDS))
 
 
 class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
@@ -63,7 +56,7 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
         await interaction.response.defer(ephemeral=True, thinking=True)
 
         # 权限校验
-        if not _has_write_permission(interaction.user):
+        if not await has_write_permission(interaction.user):
             await interaction.followup.send(
                 "❌ 你没有上传文档的权限（需要特定身份组）。",
                 ephemeral=True,
@@ -232,7 +225,7 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
         await interaction.response.defer(ephemeral=True)
 
         # 权限校验
-        if not _has_write_permission(interaction.user):
+        if not await has_write_permission(interaction.user):
             await interaction.followup.send(
                 "❌ 你没有删除文档的权限（需要特定身份组）。",
                 ephemeral=True,
@@ -321,7 +314,7 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
         await interaction.response.defer(ephemeral=True)
 
         # 权限校验
-        if not _has_write_permission(interaction.user):
+        if not await has_write_permission(interaction.user):
             await interaction.followup.send(
                 "❌ 你没有删除记忆的权限（需要特定身份组）。",
                 ephemeral=True,
@@ -363,6 +356,142 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
             f"🗑️ 已删除记忆 `#{memory_id}`。",
             ephemeral=True,
         )
+
+
+    # ------------------------------------------------------------------
+    # /role_add — 添加知识库写入权限身份组
+    # ------------------------------------------------------------------
+    @app_commands.command(
+        name="role_add",
+        description="允许指定身份组写入知识库（仅管理员）",
+    )
+    @app_commands.describe(role="要授权的身份组")
+    async def role_add(
+        self,
+        interaction: discord.Interaction,
+        role: discord.Role,
+    ) -> None:
+        if not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message(
+                "❌ 仅管理员可执行此操作。", ephemeral=True
+            )
+            return
+
+        await interaction.response.defer(ephemeral=True)
+
+        guild_id = interaction.guild.id
+        conn = await db.get_connection()
+        await conn.execute(
+            "INSERT OR IGNORE INTO guild_write_roles (guild_id, role_id) VALUES (?, ?)",
+            (guild_id, role.id),
+        )
+        await conn.commit()
+
+        logger.info(
+            "权限添加 | guild=%s | role=%s (%s) | 操作者=%s",
+            guild_id, role.name, role.id, interaction.user.display_name,
+        )
+
+        await interaction.followup.send(
+            f"✅ 身份组 **{role.name}** 已被授权写入知识库。",
+            ephemeral=True,
+        )
+
+    # ------------------------------------------------------------------
+    # /role_remove — 移除知识库写入权限身份组
+    # ------------------------------------------------------------------
+    @app_commands.command(
+        name="role_remove",
+        description="移除指定身份组的知识库写入权限（仅管理员）",
+    )
+    @app_commands.describe(role="要取消授权的身份组")
+    async def role_remove(
+        self,
+        interaction: discord.Interaction,
+        role: discord.Role,
+    ) -> None:
+        if not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message(
+                "❌ 仅管理员可执行此操作。", ephemeral=True
+            )
+            return
+
+        await interaction.response.defer(ephemeral=True)
+
+        guild_id = interaction.guild.id
+        conn = await db.get_connection()
+        cursor = await conn.execute(
+            "DELETE FROM guild_write_roles WHERE guild_id = ? AND role_id = ?",
+            (guild_id, role.id),
+        )
+        await conn.commit()
+
+        if cursor.rowcount == 0:
+            await interaction.followup.send(
+                f"⚠️ 身份组 **{role.name}** 本来就没有写入权限。",
+                ephemeral=True,
+            )
+            return
+
+        logger.info(
+            "权限移除 | guild=%s | role=%s (%s) | 操作者=%s",
+            guild_id, role.name, role.id, interaction.user.display_name,
+        )
+
+        # 检查是否还剩余授权身份组
+        cursor = await conn.execute(
+            "SELECT COUNT(*) FROM guild_write_roles WHERE guild_id = ?",
+            (guild_id,),
+        )
+        remaining = (await cursor.fetchone())[0]
+
+        hint = ""
+        if remaining == 0:
+            hint = "\n💡 当前无授权身份组，所有人均可写入知识库。"
+
+        await interaction.followup.send(
+            f"🗑️ 已移除身份组 **{role.name}** 的知识库写入权限。{hint}",
+            ephemeral=True,
+        )
+
+    # ------------------------------------------------------------------
+    # /role_list — 查看知识库写入权限身份组列表
+    # ------------------------------------------------------------------
+    @app_commands.command(
+        name="role_list",
+        description="查看当前服务器的知识库写入权限配置",
+    )
+    async def role_list(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True)
+
+        guild_id = interaction.guild.id
+        conn = await db.get_connection()
+        cursor = await conn.execute(
+            "SELECT role_id FROM guild_write_roles WHERE guild_id = ?",
+            (guild_id,),
+        )
+        rows = await cursor.fetchall()
+
+        if not rows:
+            await interaction.followup.send(
+                "🔓 **知识库写入权限：不限制**\n"
+                "当前所有人都可以保存记忆和上传文档。\n"
+                "使用 `/role_add` 来限制只有特定身份组可以操作。",
+                ephemeral=True,
+            )
+            return
+
+        lines: list[str] = ["🔐 **知识库写入权限：仅限以下身份组 + 管理员**\n"]
+        for row in rows:
+            role_id = row[0]
+            role = interaction.guild.get_role(role_id)
+            if role:
+                lines.append(f"• **{role.name}** (`{role_id}`)")
+            else:
+                lines.append(f"• ~~已删除的身份组~~ (`{role_id}`)")
+
+        lines.append("\n💡 使用 `/role_add` / `/role_remove` 来管理。")
+        await interaction.followup.send("\n".join(lines), ephemeral=True)
 
 
 async def setup(bot: commands.Bot) -> None:

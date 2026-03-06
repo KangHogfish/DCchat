@@ -65,9 +65,20 @@ SCHEMA_STATEMENTS: list[str] = [
     );
     """,
 
+    # --- 知识库写入权限表 (Per-Guild) ---
+    # 记录每个服务器允许写入知识库的身份组
+    # 空表 = 该服务器不限制，所有人可写入
+    """
+    CREATE TABLE IF NOT EXISTS guild_write_roles (
+        guild_id  INTEGER NOT NULL,
+        role_id   INTEGER NOT NULL,
+        PRIMARY KEY (guild_id, role_id)
+    );
+    """,
+
     # 初始化 schema 版本
     """
-    INSERT OR IGNORE INTO bot_meta (key, value) VALUES ('schema_version', '3');
+    INSERT OR IGNORE INTO bot_meta (key, value) VALUES ('schema_version', '4');
     """,
 ]
 

@@ -98,13 +98,9 @@ DOC_CHUNK_SIZE: int = int(_rag.get("doc_chunk_size", 500))
 DOC_CHUNK_OVERLAP: int = int(_rag.get("doc_chunk_overlap", 50))
 
 # ============================================================
-# 权限配置（来自 config.yaml → permissions.*）
+# 权限配置（已迁移至 Discord 命令管理，按服务器隔离）
+# 使用 /role_add、/role_remove、/role_list 在 Discord 内管理
 # ============================================================
-_permissions = _cfg.get("permissions", {})
-# 允许写入 RAG 知识库的身份组 ID 列表（空列表 = 不限制）
-MEMORY_WRITE_ROLE_IDS: list[int] = [
-    int(rid) for rid in _permissions.get("memory_write_role_ids", [])
-]
 
 # ============================================================
 # 频率限制配置（来自 config.yaml → rate_limit.*）

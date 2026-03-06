@@ -29,7 +29,7 @@ Designed for performance and low resource usage, DCchat uses a custom lightweigh
 - **Anti-Spam Cooldowns**:
   - Set a global cooldown (e.g., users must wait 10 seconds between questions).
   - Override cooldowns per channel using `/channel_cooldown` (e.g., set a 0-second cooldown in `#help` but a 60-second cooldown in `#general`).
-- **Role-Based Access**: Restrict actions like uploading documents or saving memories to specific Discord Server Roles via `config.yaml`, keeping your bot's knowledge base clean and safe from abuse.
+- **Role-Based Access**: Manage which Discord Server Roles can upload documents or save memories directly within Discord using the `/role_add` and `/role_remove` commands, keeping your bot's knowledge base clean and safe from abuse.
 - **Server Isolation**: Knowledge bases are strictly isolated per server (Guild). Documents uploaded in Server A cannot be accessed from Server B. 
 
 ---
@@ -77,6 +77,9 @@ All knowledge is saved locally and isolated by server.
 | `/forget` | `doc_id` | Completely remove a specific document from the knowledge base. |
 | `/memories` | None | View a list of recent messages saved via the 💾 emoji or right-click menu. |
 | `/forget_memory`| `memory_id` | Delete a specific saved message from the knowledge base. |
+| `/role_add` | `role` | Allow a specific Discord Role to write to the knowledge base. |
+| `/role_remove` | `role` | Remove write permissions for a specific role. |
+| `/role_list` | None | View all roles that currently have write permissions. |
 
 ### 3. Channel Management (Requires Administrator)
 

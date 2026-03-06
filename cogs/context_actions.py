@@ -23,26 +23,37 @@ from db import database as db
 logger = logging.getLogger(__name__)
 
 
-def _has_write_permission(member: discord.Member) -> bool:
+async def has_write_permission(member: discord.Member) -> bool:
     """
-    校验用户是否拥有写入 RAG 知识库的权限。
+    校验用户是否拥有写入 RAG 知识库的权限（按服务器隔离）。
 
     规则：
-      - 如果 MEMORY_WRITE_ROLE_IDS 为空列表 → 不限制，所有人可写入
-      - 否则，用户必须拥有列表中至少一个身份组
       - 服务器管理员 (Administrator) 始终拥有权限
+      - 如果该服务器的 guild_write_roles 表中没有任何记录 → 不限制，所有人可写入
+      - 否则，用户必须拥有表中至少一个身份组
     """
     # 管理员始终允许
     if member.guild_permissions.administrator:
         return True
 
-    # 未配置限制 → 所有人允许
-    if not config.MEMORY_WRITE_ROLE_IDS:
+    guild_id = member.guild.id
+
+    # 从数据库查询当前服务器的授权身份组
+    conn = await db.get_connection()
+    cursor = await conn.execute(
+        "SELECT role_id FROM guild_write_roles WHERE guild_id = ?",
+        (guild_id,),
+    )
+    rows = await cursor.fetchall()
+
+    # 未配置任何身份组 → 所有人允许
+    if not rows:
         return True
 
-    # 检查用户身份组是否包含任一允许的 Role ID
+    # 检查用户是否拥有至少一个授权身份组
+    allowed_role_ids = {row[0] for row in rows}
     user_role_ids = {role.id for role in member.roles}
-    return bool(user_role_ids & set(config.MEMORY_WRITE_ROLE_IDS))
+    return bool(user_role_ids & allowed_role_ids)
 
 
 async def _save_message_to_brain(
@@ -173,7 +184,7 @@ class ContextActionsCog(commands.Cog, name="ContextActions"):
             return
 
         # 权限校验
-        if not _has_write_permission(member):
+        if not await has_write_permission(member):
             logger.info(
                 "权限拒绝 | 用户: %s | 无写入知识库的身份组",
                 member.display_name,
@@ -200,7 +211,7 @@ class ContextActionsCog(commands.Cog, name="ContextActions"):
         await interaction.response.defer(ephemeral=True)
 
         # 权限校验
-        if not _has_write_permission(interaction.user):
+        if not await has_write_permission(interaction.user):
             await interaction.followup.send(
                 "❌ 你没有写入知识库的权限（需要特定身份组）。",
                 ephemeral=True,

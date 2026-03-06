@@ -52,11 +52,11 @@ rag:
   doc_chunk_overlap: 50
 
 # --- 权限配置 ---
-permissions:
-  # 允许将消息写入 RAG 知识库的身份组 (Role) ID 列表
-  # 在 Discord 中右键身份组 → 复制 ID（需开启开发者模式）
-  # 留空 [] 表示所有人都可以写入
-  memory_write_role_ids: []
+# 知识库写入权限现在通过 Discord 命令管理（按服务器独立配置）：
+#   /role_add    — 添加允许写入知识库的身份组
+#   /role_remove — 移除身份组的写入权限
+#   /role_list   — 查看当前服务器的授权身份组
+# 默认（无配置时）：所有人都可以写入知识库
 
 # --- 频率限制 ---
 rate_limit:
