@@ -130,7 +130,8 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
                 "channel_name": getattr(interaction.channel, "name", "未知"),
             }
 
-            written = await add_document_chunks(doc_id, chunks, metadata)
+            guild_id = interaction.guild.id if interaction.guild else 0
+            written = await add_document_chunks(guild_id, doc_id, chunks, metadata)
 
             # 写入 SQLite 存根
             conn = await db.get_connection()
@@ -190,10 +191,12 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
     async def docs(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True)
 
+        guild_id = interaction.guild.id if interaction.guild else 0
         conn = await db.get_connection()
         cursor = await conn.execute(
             "SELECT doc_id, filename, chunk_count, uploader_name, created_at "
-            "FROM documents ORDER BY created_at DESC LIMIT 20"
+            "FROM documents WHERE guild_id = ? ORDER BY created_at DESC LIMIT 20",
+            (guild_id,),
         )
         rows = await cursor.fetchall()
 
@@ -237,12 +240,13 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
             return
 
         # 从 ChromaDB 删除
-        deleted_chunks = await delete_document(doc_id)
+        guild_id = interaction.guild.id if interaction.guild else 0
+        deleted_chunks = await delete_document(guild_id, doc_id)
 
         # 从 SQLite 删除
         conn = await db.get_connection()
         cursor = await conn.execute(
-            "DELETE FROM documents WHERE doc_id = ?", (doc_id,)
+            "DELETE FROM documents WHERE doc_id = ? AND guild_id = ?", (doc_id, guild_id)
         )
         await conn.commit()
 
@@ -272,10 +276,12 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
     async def memories(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
 
+        guild_id = interaction.guild.id if interaction.guild else 0
         conn = await db.get_connection()
         cursor = await conn.execute(
             "SELECT id, message_id, author_name, content, saved_by, created_at "
-            "FROM memory_stubs ORDER BY created_at DESC LIMIT 20"
+            "FROM memory_stubs WHERE guild_id = ? ORDER BY created_at DESC LIMIT 20",
+            (guild_id,),
         )
         rows = await cursor.fetchall()
 
@@ -323,9 +329,11 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
             return
 
         # 先从 SQLite 查出 message_id
+        guild_id = interaction.guild.id if interaction.guild else 0
         conn = await db.get_connection()
         cursor = await conn.execute(
-            "SELECT message_id FROM memory_stubs WHERE id = ?", (memory_id,)
+            "SELECT message_id FROM memory_stubs WHERE id = ? AND guild_id = ?",
+            (memory_id, guild_id),
         )
         row = await cursor.fetchone()
 
@@ -338,11 +346,11 @@ class KnowledgeAdminCog(commands.Cog, name="KnowledgeAdmin"):
         message_id = row[0]
 
         # 从 ChromaDB 删除
-        await delete_memory(message_id)
+        await delete_memory(guild_id, message_id)
 
         # 从 SQLite 删除
         await conn.execute(
-            "DELETE FROM memory_stubs WHERE id = ?", (memory_id,)
+            "DELETE FROM memory_stubs WHERE id = ? AND guild_id = ?", (memory_id, guild_id)
         )
         await conn.commit()
 

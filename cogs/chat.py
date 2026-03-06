@@ -127,8 +127,9 @@ class ChatCog(commands.Cog, name="Chat"):
                 bot_user=self.bot.user,
             )
 
-            # Phase 3: 从 RAG 知识库中检索相关长时记忆
-            rag_context = await query_memories(user_content)
+            # Phase 3: 从 RAG 知识库中检索相关长时记忆（按 Guild 隔离）
+            guild_id = message.guild.id if message.guild else 0
+            rag_context = await query_memories(guild_id, user_content)
 
             reply = await get_llm_response(
                 user_message=user_message,

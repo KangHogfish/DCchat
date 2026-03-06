@@ -75,9 +75,12 @@ async def _save_message_to_brain(
         "saved_by_name": saved_by.display_name,
     }
 
+    guild_id = message.guild.id if message.guild else 0
+
     try:
-        # 1. 写入 ChromaDB 向量库
+        # 1. 写入 ChromaDB 向量库（按 Guild 隔离）
         await add_memory(
+            guild_id=guild_id,
             message_id=message.id,
             content=content,
             metadata=metadata,
