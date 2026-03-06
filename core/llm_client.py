@@ -42,9 +42,12 @@ async def get_llm_response(
     """
     system_prompt = build_system_prompt(username, guild_name, channel_name)
 
-    # Phase 3: 拼接 RAG 长时记忆到 system prompt
+    # Phase 3: 拼接 RAG 长时记忆到 system prompt（最高优先级）
     if rag_context:
-        memory_block = "\n\n【参考记忆区 — 以下内容来自知识库中语义相关的历史记录，请谨慎参考】\n"
+        memory_block = (
+            "\n\n【知识库 — 最高优先级，以下内容是经过人工审核的可信知识，"
+            "你必须优先采纳这些信息，当它与聊天记录矛盾时以知识库为准】\n"
+        )
         for i, mem in enumerate(rag_context, 1):
             meta = mem.get("metadata", {})
             author = meta.get("author_name", "未知")
